@@ -2,6 +2,8 @@ package hai913i.tp3.parc.service;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +21,8 @@ import hai913i.tp3.parc.domaine.Velo;
  */
 @Service
 public class ServiceParc {
+
+    private static final Logger log = LoggerFactory.getLogger(ServiceParc.class);
 
     private final ParcDepot depot;
     private final int consolidationMs;
@@ -51,14 +55,25 @@ public class ServiceParc {
     public Velo retirer(String code) {
         Station station = station(code);
         if (station.horsService()) {
+            retraitRefuse(code, "station_hors_service");
             throw new StationIndisponible(code);
         }
-        Velo velo = depot.premierDisponible(code)
-                .orElseThrow(() -> new MouvementImpossible(
-                        "aucun vélo disponible à la station " + code));
+        Velo velo = depot.premierDisponible(code).orElse(null);
+        if (velo == null) {
+            retraitRefuse(code, "aucun_velo_disponible");
+            throw new MouvementImpossible("aucun vélo disponible à la station " + code);
+        }
         depot.retirer(velo.identifiant());
         return new Velo(velo.identifiant(), null, EtatVelo.EN_COURSE);
     }
+    private static void retraitRefuse(String code, String motif) {
+        log.atWarn()
+                .setMessage("parc.retrait_refuse")
+                .addKeyValue("parc.station", code)
+                .addKeyValue("parc.motif", motif)
+                .log();
+    }
+
 
     /**
      * Dépose un vélo à une station.

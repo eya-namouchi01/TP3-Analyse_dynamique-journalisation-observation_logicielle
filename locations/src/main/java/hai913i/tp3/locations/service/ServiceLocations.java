@@ -5,14 +5,14 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
+import hai913i.tp3.locations.parc.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import hai913i.tp3.locations.depot.LocationDepot;
 import hai913i.tp3.locations.domaine.Location;
 import hai913i.tp3.locations.domaine.Tarif;
-import hai913i.tp3.locations.parc.MouvementDistant;
-import hai913i.tp3.locations.parc.ParcDistant;
-import hai913i.tp3.locations.parc.StationDistante;
 
 /**
  * Les règles de la location.
@@ -29,6 +29,7 @@ import hai913i.tp3.locations.parc.StationDistante;
  */
 @Service
 public class ServiceLocations {
+    private static final Logger log = LoggerFactory.getLogger(ServiceLocations.class);
 
     private final LocationDepot depot;
     private final ParcDistant parc;
@@ -67,10 +68,51 @@ public class ServiceLocations {
      * @throws AbonneRefuse l'abonné n'a pas été reconnu
      */
     public Location ouvrir(String codeStation, String courriel, String motDePasse) {
-        String domaine = abonnes.verifier(courriel, motDePasse);
-        MouvementDistant mouvement = parc.retirer(codeStation);
-        return depot.ouvrir(mouvement.identifiantVelo(), codeStation,
-                            horloge.instant(), domaine);
+        try {
+            String domaine = abonnes.verifier(courriel, motDePasse);
+            MouvementDistant mouvement = parc.retirer(codeStation);
+            Location location = depot.ouvrir(mouvement.identifiantVelo(), codeStation,
+                    horloge.instant(), domaine);
+            log.atInfo()
+                    .setMessage("location.ouverte")
+                    .addKeyValue("location.reference", location.reference())
+                    .addKeyValue("location.station_depart", codeStation)
+                    .addKeyValue("location.velo", location.identifiantVelo())
+                    .log();
+            return location;
+        }
+        catch (AbonneRefuse e) {
+            ouvertureRefusee(codeStation, "abonne_refuse", "locations");
+            throw e;
+        }
+        catch (MouvementRefuse e) {
+            ouvertureRefusee(codeStation, "aucun_velo_disponible", "parc");
+            throw e;
+        }
+        catch (StationInconnue e) {
+            ouvertureRefusee(codeStation, "station_inconnue", "parc");
+            throw e;
+        }
+        catch (ParcIndisponible e) {
+            // The request cannot be served at all: ERROR, with the exception last.
+            log.atError()
+                    .setMessage("location.echec")
+                    .addKeyValue("location.station_depart", codeStation)
+                    .addKeyValue("location.motif", "parc_indisponible")
+                    .addKeyValue("location.origine", "parc")
+                    .setCause(e)
+                    .log();
+            throw e;
+        }
+    }
+
+    private static void ouvertureRefusee(String codeStation, String motif, String origine) {
+        log.atWarn()
+                .setMessage("location.refusee")
+                .addKeyValue("location.station_depart", codeStation)
+                .addKeyValue("location.motif", motif)
+                .addKeyValue("location.origine", origine)
+                .log();
     }
 
     /**
@@ -90,7 +132,16 @@ public class ServiceLocations {
         Instant fin = horloge.instant();
         int duree = Tarif.dureeMinutes(location.debut(), fin);
         BigDecimal montant = Tarif.montant(duree);
-        return depot.cloturer(reference, codeStation, fin, duree, montant);
+        Location locationCloturee= depot.cloturer(reference, codeStation, fin, duree, montant);
+        log.atInfo()
+                .setMessage("location.cloturee")
+                .addKeyValue("location.reference", reference)
+                .addKeyValue("location.station_depart", location.codeDepart())
+                .addKeyValue("location.station_arrivee", codeStation)
+                .addKeyValue("location.duree_minutes", duree)
+                .addKeyValue("location.montant_eur", montant)
+                .log();
+        return locationCloturee;
     }
 
     /**
