@@ -1,0 +1,31 @@
+# Configuration du Collector : recevoir, traiter, exporter.
+
+receivers:
+  otlp:
+    protocols:
+      # Les deux agents Java exportent en gRPC.
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  # Regrouper les spans en lots avant de les envoyer à Jaeger.
+  batch:
+    timeout: 1s
+
+exporters:
+  # Vers Jaeger, qui accepte OTLP directement.
+  otlp_grpc/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  # Diagnostic : un résumé de ce que le Collector reçoit, visible avec « docker compose ... logs -f collector ».
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_grpc/jaeger, debug]

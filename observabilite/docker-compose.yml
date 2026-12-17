@@ -1,0 +1,30 @@
+# Infrastructure d'observabilité : un Collector et un Jaeger.
+#
+# Seuls ces deux processus sont dans Docker. Les deux services Java et le frontal se lancent localement.
+#
+# Versions épinglées (pas de « latest ») : le rendu doit se rejouer à l'identique.
+#
+#     docker compose -f observabilite/docker-compose.yml up -d
+#     docker compose -f observabilite/docker-compose.yml logs -f collector
+#     docker compose -f observabilite/docker-compose.yml down
+
+services:
+  collector:
+    image: otel/opentelemetry-collector:0.162.0
+    container_name: velos-collector
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP/gRPC : les deux agents Java
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/jaeger:2.22.0
+    container_name: velos-jaeger
+    ports:
+      - "16686:16686"   # interface web de Jaeger
+    # Les ports OTLP de Jaeger ne sont pas publiés : rien ne lui parle directement, tout passe par le Collector.
+    expose:
+      - "4317"
