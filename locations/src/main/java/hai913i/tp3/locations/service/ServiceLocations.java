@@ -6,6 +6,11 @@ import java.time.Instant;
 import java.util.List;
 
 import hai913i.tp3.locations.parc.*;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -30,6 +35,7 @@ import hai913i.tp3.locations.domaine.Tarif;
 @Service
 public class ServiceLocations {
     private static final Logger log = LoggerFactory.getLogger(ServiceLocations.class);
+    private static final Tracer tracer = GlobalOpenTelemetry.getTracer("hai913i.tp3.locations");
 
     private final LocationDepot depot;
     private final ParcDistant parc;
@@ -68,42 +74,65 @@ public class ServiceLocations {
      * @throws AbonneRefuse l'abonné n'a pas été reconnu
      */
     public Location ouvrir(String codeStation, String courriel, String motDePasse) {
-        try {
-            String domaine = abonnes.verifier(courriel, motDePasse);
-            MouvementDistant mouvement = parc.retirer(codeStation);
-            Location location = depot.ouvrir(mouvement.identifiantVelo(), codeStation,
-                    horloge.instant(), domaine);
-            log.atInfo()
-                    .setMessage("location.ouverte")
-                    .addKeyValue("location.reference", location.reference())
-                    .addKeyValue("location.station_depart", codeStation)
-                    .addKeyValue("location.velo", location.identifiantVelo())
-                    .log();
-            return location;
+        Span span = tracer.spanBuilder("location.ouverture").startSpan();
+        try (Scope portee = span.makeCurrent()) {
+            span.setAttribute("location.station_depart", codeStation);
+            // The catch blocks stay inside the scope, so the span is still current.
+            try {
+                String domaine = abonnes.verifier(courriel, motDePasse);
+                MouvementDistant mouvement = parc.retirer(codeStation);
+                span.addEvent("location.velo_retire");
+                Location location = depot.ouvrir(mouvement.identifiantVelo(), codeStation,
+                        horloge.instant(), domaine);
+                span.setAttribute("location.reference", location.reference());
+                log.atInfo()
+                        .setMessage("location.ouverte")
+                        .addKeyValue("location.reference", location.reference())
+                        .addKeyValue("location.station_depart", codeStation)
+                        .addKeyValue("location.velo", location.identifiantVelo())
+                        .log();
+                return location;
+            }
+            catch (AbonneRefuse e) {
+                marquerEchec(span, "abonne_refuse", "locations", e);
+                ouvertureRefusee(codeStation, "abonne_refuse", "locations");
+                throw e;
+            }
+            catch (MouvementRefuse e) {
+                marquerEchec(span, "aucun_velo_disponible", "parc", e);
+                ouvertureRefusee(codeStation, "aucun_velo_disponible", "parc");
+                throw e;
+            }
+            catch (StationInconnue e) {
+                marquerEchec(span, "station_inconnue", "parc", e);
+                ouvertureRefusee(codeStation, "station_inconnue", "parc");
+                throw e;
+            }
+            catch (ParcIndisponible e) {
+                marquerEchec(span, "parc_indisponible", "parc", e);
+                // The request cannot be served at all: ERROR, with the exception last.
+                log.atError()
+                        .setMessage("location.echec")
+                        .addKeyValue("location.station_depart", codeStation)
+                        .addKeyValue("location.motif", "parc_indisponible")
+                        .addKeyValue("location.origine", "parc")
+                        .setCause(e)
+                        .log();
+                throw e;
+            }
         }
-        catch (AbonneRefuse e) {
-            ouvertureRefusee(codeStation, "abonne_refuse", "locations");
-            throw e;
+        finally {
+            // A span that is never ended is never exported.
+            span.end();
         }
-        catch (MouvementRefuse e) {
-            ouvertureRefusee(codeStation, "aucun_velo_disponible", "parc");
-            throw e;
-        }
-        catch (StationInconnue e) {
-            ouvertureRefusee(codeStation, "station_inconnue", "parc");
-            throw e;
-        }
-        catch (ParcIndisponible e) {
-            // The request cannot be served at all: ERROR, with the exception last.
-            log.atError()
-                    .setMessage("location.echec")
-                    .addKeyValue("location.station_depart", codeStation)
-                    .addKeyValue("location.motif", "parc_indisponible")
-                    .addKeyValue("location.origine", "parc")
-                    .setCause(e)
-                    .log();
-            throw e;
-        }
+    }
+
+    // Same reason and origin as in the log line, so the span and the log agree.
+    private static void marquerEchec(Span span, String motif, String origine, RuntimeException e) {
+        span.setStatus(StatusCode.ERROR, motif);
+        span.setAttribute("location.motif", motif);
+        span.setAttribute("location.origine", origine);
+        span.recordException(e);
     }
 
     private static void ouvertureRefusee(String codeStation, String motif, String origine) {

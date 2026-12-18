@@ -2,6 +2,8 @@ package hai913i.tp3.parc.service;
 
 import java.util.List;
 
+import io.opentelemetry.instrumentation.annotations.SpanAttribute;
+import io.opentelemetry.instrumentation.annotations.WithSpan;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -114,6 +116,12 @@ public class ServiceParc {
     public int indiceRotation(String code) {
         Station station = station(code);
         List<Velo> velos = depot.velosDe(station.code());
+        return consolider(station.code(), velos);
+    }
+
+    // Neither HTTP nor SQL: the agent cannot see this step, so it is annotated.
+    @WithSpan("parc.consolidation_indice")
+    int consolider(@SpanAttribute("parc.station") String code, List<Velo> velos) {
         attendre(consolidationMs);
         if (velos.isEmpty()) {
             return 0;

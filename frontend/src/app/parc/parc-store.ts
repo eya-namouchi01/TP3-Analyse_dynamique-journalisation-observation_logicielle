@@ -17,6 +17,7 @@ import { Echec, echecDepuis } from './parc-errors';
 import { ParcApi } from './parc-api';
 import { Location, Rapport, Station } from './parc-models';
 import {Journal} from "../core/observabilite/journal";
+import {Traces} from "../core/observabilite/traces";
 
 
 export type Resultat =
@@ -28,6 +29,7 @@ export type Resultat =
 export class ParcStore {
   private readonly api = inject(ParcApi);
   private readonly journal = inject(Journal);
+  private readonly traces = inject(Traces);
 
   private readonly _stations = signal<readonly Station[]>([]);
   private readonly _locations = signal<readonly Location[]>([]);
@@ -98,7 +100,8 @@ export class ParcStore {
     this._enCours.set(true);
     this._resultat.set({ etat: 'vide' });
     try {
-      this._resultat.set({ etat: 'succes', message: await travail() });
+      const message = await this.traces.avecSpan(nom, travail);
+      this._resultat.set({ etat: 'succes', message});
     } catch (cause) {
       const echec = echecDepuis(cause);
       this.journaliserEchec(nom,echec);
