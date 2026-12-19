@@ -17,6 +17,7 @@ services:
       - ./otel-collector-config.yaml:/etc/otel/config.yaml:ro
     ports:
       - "4317:4317"   # OTLP/gRPC : les deux agents Java
+      - "4318:4318"   # OTLP/HTTP : le navigateur (avec CORS)
     depends_on:
       - jaeger
 

@@ -26,6 +26,7 @@ public class ConfigurationCors implements WebMvcConfigurer {
         registre.addMapping("/**")
                 .allowedOrigins(origineFrontale)
                 .allowedMethods("GET", "POST")
-                .allowedHeaders("Content-Type");
+                // traceparent and tracestate carry the trace context from the browser.
+                .allowedHeaders("Content-Type", "traceparent", "tracestate");
     }
 }
