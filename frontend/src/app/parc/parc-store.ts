@@ -62,9 +62,9 @@ export class ParcStore {
   }
 
   louer(codeStation: string): Promise<void> {
-    return this.geste('geste.louer',async () => {
+    return this.geste('geste.louer',async (traceId) => {
       const location = await this.appeler(this.api.ouvrir(codeStation));
-      this.journal.info('location.ouverte', {'location.reference': location.reference, 'location.station_depart': codeStation});
+      this.journal.info('location.ouverte', {'location.reference': location.reference, 'location.station_depart': codeStation, trace_id: traceId});
       await this.recharger();
       return `location ${location.reference} ouverte : vélo ${location.identifiantVelo}`;
     });
@@ -96,15 +96,20 @@ export class ParcStore {
    * Un geste de l'utilisateur générant un état d'attente d'un travail, un résultat,
    * et éventuellement un échec traduit.
    */
-  private async geste(nom: string,travail: () => Promise<string>): Promise<void> {
+  private async geste(nom: string,travail: (traceId: string) => Promise<string>): Promise<void> {
     this._enCours.set(true);
     this._resultat.set({ etat: 'vide' });
+    // Kept here so that a failure can be logged with the trace of its gesture.
+    let traceId = '';
     try {
-      const message = await this.traces.avecSpan(nom, travail);
+      const message = await this.traces.avecSpan(nom, (id) => {
+        traceId = id;
+        return travail(id);
+      });
       this._resultat.set({ etat: 'succes', message});
     } catch (cause) {
       const echec = echecDepuis(cause);
-      this.journaliserEchec(nom,echec);
+      this.journaliserEchec(nom,echec, traceId);
       this._resultat.set({ etat: 'echec', echec: echec});
     } finally {
       this._enCours.set(false);
@@ -113,11 +118,12 @@ export class ParcStore {
 
   // A refusal is an answer from the service (WARN).
   // No answer at all, or a bug on our side, is an ERROR.
-  private journaliserEchec(nom: string, echec: Echec): void {
+  private journaliserEchec(nom: string, echec: Echec, traceId: string): void {
     const champs = {
       geste: nom,
       'echec.categorie': echec.categorie,
       'echec.statut': echec.statut,
+      trace_id: traceId,
     };
     if (echec.categorie === 'refus-du-service') this.journal.warn('geste.echec', champs);
     else this.journal.error('geste.echec', champs);
