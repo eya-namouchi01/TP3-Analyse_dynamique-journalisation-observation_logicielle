@@ -11,6 +11,7 @@
     "agent": "node resources/telecharger-agent.mjs",
     "observabilite": "docker compose -f observabilite/docker-compose.yml up -d",
     "parc:agent": "node scripts/demarrer-avec-agent.mjs parc",
-    "locations:agent": "node scripts/demarrer-avec-agent.mjs locations"
+    "locations:agent": "node scripts/demarrer-avec-agent.mjs locations",
+    "scenarios:perso": "node scripts/scenarios-perso.mjs"
   }
 }

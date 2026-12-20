@@ -280,3 +280,50 @@ velos-tp3/
 
 `resources/` et `examples/` viennent des deux autres archives (voir §0) ;
 `starter.zip` ne les contient pas.
+
+---
+
+## 12. Nos scénarios d'observation
+
+En plus des sept scénarios fournis, `scripts/scenarios-perso.mjs` en joue trois.
+Chacun a un **but d'observation** : ce qu'il doit faire apparaître, et dans quel signal.
+
+| Scénario | Ce qu'il fait | Statut attendu | But d'observation |
+| -------- | ------------- | -------------- | ----------------- |
+| P1. station inconnue | ouvre une location à `ST-AILLEURS` | 404 | un refus venu du parc : journal WARN `location.refusee` (`motif=station_inconnue`, `origine=parc`) ; span `location.ouverture` en erreur |
+| P2. restitution en double | ouvre une location, la rend, puis la rend une seconde fois | 409 | un refus décidé par `locations` seul : la trace du second appel ne contient **aucun** span du parc, et **aucune** ligne de journal n'est écrite |
+| P3. deux locations, un rapport | ouvre deux locations, demande le rapport de la première, rend les deux | 200 | deux `location.ouverte` et deux `location.cloturee` dans le journal ; `parc.consolidation_indice` reste vers 500 ms dans la trace du rapport |
+
+Le script compare chaque statut à celui attendu et l'indique en fin de sortie.
+Il rend tous les vélos qu'il sort, à la même station : on peut le rejouer sans redémarrer les services.
+
+### Procédure exacte
+
+Depuis la racine `velos-tp3/`, avec les services construits (§5) :
+
+```
+# 1. le Collector et Jaeger
+npm run observabilite
+
+# 2. les deux services, AVEC l'agent, fraîchement démarrés (terminaux 1 et 2)
+npm run parc:agent
+npm run locations:agent
+
+# 3. dans cet ordre (le contrôle fonctionnel attend la location L-0001)
+mkdir -p preuves/C1
+node resources/verifier-fonctionnel.mjs | tee preuves/C1/verifier-fonctionnel.txt
+node resources/scenarios.mjs            | tee preuves/C1/scenarios-fournis.txt
+npm run --silent scenarios:perso        | tee preuves/C1/scenarios-perso-1.txt
+npm run --silent scenarios:perso        | tee preuves/C1/scenarios-perso-2.txt
+```
+
+Les deux passages de `scenarios:perso` doivent afficher les mêmes statuts.
+
+### Lire les signaux
+
+- **Traces** : http://localhost:16686, service `velos-locations`, puis *Find Traces*.
+  En ligne de commande : `node examples/lire-trace.mjs --trace <TraceId>`.
+- **Journaux** : `journaux/locations.log` et `journaux/parc.log` (JSON, un événement par ligne).
+  Pour une trace donnée : `node examples/relier-journal-trace.mjs --journal journaux/locations.log --trace <TraceId>`.
+
+Les sorties conservées sont dans `preuves/C1/`.
