@@ -4,7 +4,17 @@ Votre travail est de la rendre **observable**, afin de répondre à des question
 
 ---
 
-## 0. Installer : les trois archives ne font qu'un seul projet
+## 0. Installer 
+
+Clonez le projet du répot git (`resources/` et `examples/` y sont déjà).
+
+```
+    git clone https://github.com/eya-namouchi01/TP3-Analyse_dynamique-journalisation-observation_logicielle.git velos-tp3
+    cd velos-tp3
+```
+
+Puis §5 (construire) et §6 (démarrer).
+Le reste de cette section décrit l'installation depuis les archives de Moodle.
 
 Moodle distribue **trois** archives, et elles portent **la même racine**.
 Extrayez-les l'une après l'autre **dans le même dossier parent** :
@@ -88,22 +98,16 @@ parc/*-list, parc-page  l'affichage ; aucun composant n'appelle l'API
 
 ---
 
-## 3. Ce qui manque (volontairement)
+## 3. Ce qu'on a ajouté
 
-L'application **n'émet aucune télémétrie applicative** :
+Le projet de départ n'émettait aucune télémétrie. Il émet maintenant :
 
-- pas une seule ligne de journalisation, dans aucune des deux applications
-  dorsales ni dans le frontal ;
-- aucun span écrit à la main, aucune annotation d'instrumentation ;
-- aucune dépendance OpenTelemetry dans les `pom.xml` ni dans le
-  `package.json` ;
-- aucun Collector, aucun Jaeger, aucun `docker-compose.yml`.
+- des **journaux structurés** dans les deux services, écrits en JSON dans `journaux/locations.log` et `journaux/parc.log` ;
+- des **traces**, produites par l'agent Java OpenTelemetry (requêtes HTTP, appels entre services, SQL), complétées par des spans écrits à la main (`location.ouverture`, `parc.consolidation_indice`) ;
+- des spans dans le **frontal**, un par geste de l'utilisateur (`geste.*`), propagés jusqu'aux services par l'en-tête `traceparent` ;
+- un **Collector** et un **Jaeger**, dans `observabilite/docker-compose.yml`.
 
-Lancez les services et exercez-les ; vous verrez que la sortie reste vide.
-C'est le point de départ du TP.
-
-**Décider où observer, quoi émettre et comment, c'est le travail demandé.**
-Le sujet dit ce qui est attendu.
+Le comportement fonctionnel n'a pas changé : les 21 contrôles de `verifier-fonctionnel.mjs` passent toujours.
 
 ---
 
@@ -118,6 +122,11 @@ Le sujet dit ce qui est attendu.
 | Node        | **22.18.0** · npm **10.9.3**             |
 | Angular     | **21.2** · TypeScript **5.9**            |
 | Vitest      | **4.1.11** · jsdom **29.1.1**            |
+| Agent Java OpenTelemetry | **2.32.0**                  |
+| API OpenTelemetry Java   | **1.66.0** (annotations **2.32.0**) |
+| OpenTelemetry JS         | SDK **2.12.2** · exportateur OTLP **0.223.x** |
+| Collector   | **0.162.0** (image Docker)               |
+| Jaeger      | **2.22.0** (image Docker)                |
 
 Java 17 est le minimum.
 Node doit satisfaire `^20.19.0 || ^22.12.0 || ^24.0.0` (exigence d'Angular 21).
@@ -132,10 +141,13 @@ Depuis la racine `velos-tp3/` :
 mvn -f parc/pom.xml clean package
 mvn -f locations/pom.xml clean package
 cd frontend && npm ci && cd ..
+npm run agent
 ```
 
 `npm ci` **et non** `npm install`.
 `npm ci` reconstruit exactement l'arbre décrit par `package-lock.json`.
+`npm run agent` télécharge `opentelemetry-javaagent.jar` à la racine.
+Il n'est pas versionné : il faut le télécharger une fois après chaque clone.
 
 ---
 
@@ -156,6 +168,28 @@ cd frontend && npm start
 
 Puis **http://localhost:4200**. `Ctrl-C` arrête chaque processus.
 
+### Avec la télémétrie
+
+Il faut Docker. Depuis la racine `velos-tp3/` :
+
+```
+# une fois : le Collector (4317, 4318) et Jaeger (16686)
+npm run observabilite
+
+# terminal 1 — le parc, avec l'agent
+npm run parc:agent
+
+# terminal 2 — les locations, avec l'agent
+npm run locations:agent
+
+# terminal 3 — l'interface web
+npm run frontend
+```
+
+Les traces sont sur **http://localhost:16686**, les journaux dans `journaux/`.
+Lancez les services **depuis la racine** : le chemin des journaux est relatif au dossier de lancement.
+Jaeger garde les traces en mémoire : `docker compose -f observabilite/docker-compose.yml down` les efface.
+
 Tout argument supplémentaire passé à `demarrer.mjs` est transmis **tel quel** à la JVM, avant `-jar` :
 
 ```
@@ -173,7 +207,7 @@ Les scénarios et les contrôles viennent de la ressource **« TP3 — Scénario
 ```
 node resources/scenarios.mjs              les sept scenarios, et leurs durées
 node resources/verifier-fonctionnel.mjs   21 contrôles du socle fonctionnel
-node resources/verifier-confidentialite.mjs   la sentinelle
+node resources/verifier-confidentialite.mjs --journaux journaux  la sentinelle
 ```
 
 `verifier-fonctionnel.mjs` s'appuie sur l'état **initial** du parc, donc lancez-le sur deux services fraîchement démarrés.
@@ -187,11 +221,14 @@ Les valeurs attendues sont dans `resources/ATTENDU.md`.
 ```
 mvn -f parc/pom.xml test            9 tests
 mvn -f locations/pom.xml test      15 tests
-cd frontend && npm test            15 tests
+cd frontend && npm test            17 tests
 ```
 
 Les tests des services ne demandent ni réseau ni base externe.
 `ServiceLocationsTest` n'utilise même pas Spring : le parc y est remplacé par un double de quelques lignes, et l'horloge par une horloge à pas fixe.
+Sans agent, les spans écrits à la main ne font rien : les tests passent sans Collector.
+`traces.spec.ts` vérifie le span d'un geste du frontal avec un exportateur en mémoire.
+Maven lance les tests depuis le dossier du module : leurs journaux vont dans `parc/journaux/` et `locations/journaux/`.
 
 ---
 
@@ -269,12 +306,17 @@ velos-tp3/
 |   `-- src/main/java/hai913i/tp3/locations/
 |-- frontend/             interface web Angular (port 4200)
 |   `-- src/app/
+|-- observabilite/
+|   |-- docker-compose.yml          Collector et Jaeger
+|   `-- otel-collector-config.yaml  recepteurs OTLP, export vers Jaeger
 |-- scripts/
 |   |-- demarrer.mjs      demarre un service, au premier plan
+|   |-- demarrer-avec-agent.mjs     le meme, avec l'agent OpenTelemetry
+|   |-- scenarios-perso.mjs         nos trois scenarios (§12)
 |   `-- lib.mjs           fonctions communes
 |-- resources/            (resources.zip) scenarios, controles, sentinelle, agent
 |-- examples/             (examples.zip)  micro-exemple Java, deux lecteurs
-|-- package.json          trois raccourcis : npm run parc, npm run locations, npm run frontend
+|-- package.json          raccourcis : parc, locations, frontend, agent, observabilite, parc:agent, locations:agent, scenarios:perso
 `-- .gitignore
 ```
 
