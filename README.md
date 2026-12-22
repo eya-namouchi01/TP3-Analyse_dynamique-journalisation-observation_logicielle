@@ -6,11 +6,11 @@ Votre travail est de la rendre **observable**, afin de répondre à des question
 
 ## 0. Installer 
 
-Clonez le projet du répot git (`resources/` et `examples/` y sont déjà).
+Clonez le projet du dépôt git (`resources/` et `examples/` y sont déjà).
 
 ```
-    git clone https://github.com/eya-namouchi01/TP3-Analyse_dynamique-journalisation-observation_logicielle.git velos-tp3
-    cd velos-tp3
+git clone https://github.com/eya-namouchi01/TP3-Analyse_dynamique-journalisation-observation_logicielle.git velos-tp3
+cd velos-tp3
 ```
 
 Puis §5 (construire) et §6 (démarrer).
@@ -312,7 +312,7 @@ velos-tp3/
 |-- scripts/
 |   |-- demarrer.mjs      demarre un service, au premier plan
 |   |-- demarrer-avec-agent.mjs     le meme, avec l'agent OpenTelemetry
-|   |-- scenarios-perso.mjs         nos trois scenarios (§12)
+|   |-- scenarios-perso.mjs         les trois scenarios (§12)
 |   `-- lib.mjs           fonctions communes
 |-- resources/            (resources.zip) scenarios, controles, sentinelle, agent
 |-- examples/             (examples.zip)  micro-exemple Java, deux lecteurs
