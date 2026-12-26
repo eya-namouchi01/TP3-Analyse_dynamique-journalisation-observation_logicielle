@@ -31,7 +31,7 @@
 
   <dependencyManagement>
     <dependencies>
-      <!-- Keeps every OpenTelemetry library on the same version as the agent. -->
+      <!-- Toutes les bibliothèques OpenTelemetry sur la même version que l'agent. -->
       <dependency>
         <groupId>io.opentelemetry</groupId>
         <artifactId>opentelemetry-bom</artifactId>
@@ -61,7 +61,7 @@
       <scope>runtime</scope>
     </dependency>
 
-    <!-- OpenTelemetry API for the explicit span. Without the agent, it does nothing. -->
+    <!-- API OpenTelemetry pour le span explicite. Sans agent, elle ne fait rien. -->
     <dependency>
       <groupId>io.opentelemetry</groupId>
       <artifactId>opentelemetry-api</artifactId>

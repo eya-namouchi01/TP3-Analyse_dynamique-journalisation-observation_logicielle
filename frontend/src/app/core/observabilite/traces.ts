@@ -1,8 +1,8 @@
 /**
- * One span per user gesture.
+ * Un span par geste de l'utilisateur.
  *
- * <p>Only the stable API (@opentelemetry/api) is used here.
- * Without a started SDK, these calls do nothing.</p>
+ * <p>Seule l'API stable (@opentelemetry/api) est utilisée ici.
+ * Sans SDK démarré, ces appels ne font rien.</p>
  */
 import { Injectable } from '@angular/core';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
@@ -12,9 +12,9 @@ export class Traces {
   private readonly tracer = trace.getTracer('velos-frontend');
 
   /**
-   * Runs the work inside a span; a thrown error puts the span in ERROR.
-   * The work receives the trace id, read while the span is still current:
-   * after an await, the browser has already lost it.
+   * Exécute le travail dans un span ; une erreur levée met le span en ERROR.
+   * Le travail reçoit le TraceId, lu tant que le span est encore courant :
+   * après un await, le navigateur l'a déjà perdu.
    */
   avecSpan<T>(nom: string, travail: (traceId: string) => Promise<T>): Promise<T> {
     return this.tracer.startActiveSpan(nom, async (span) => {

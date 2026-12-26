@@ -1,8 +1,8 @@
 /**
- * Structured logging for the browser.
+ * Journalisation structurée dans le navigateur.
  *
- * <p>Each line is written to the console as one JSON object:
- * a stable event name in "message", and typed fields next to it.</p>
+ * <p>Chaque ligne est écrite dans la console sous forme d'un objet JSON :
+ * un nom d'événement stable dans « message », et des champs typés à côté.</p>
  */
 import { Injectable } from '@angular/core';
 

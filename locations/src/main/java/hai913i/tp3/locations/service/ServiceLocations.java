@@ -5,7 +5,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
-import hai913i.tp3.locations.parc.*;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.StatusCode;
@@ -18,6 +17,12 @@ import org.springframework.stereotype.Service;
 import hai913i.tp3.locations.depot.LocationDepot;
 import hai913i.tp3.locations.domaine.Location;
 import hai913i.tp3.locations.domaine.Tarif;
+import hai913i.tp3.locations.parc.MouvementDistant;
+import hai913i.tp3.locations.parc.MouvementRefuse;
+import hai913i.tp3.locations.parc.ParcDistant;
+import hai913i.tp3.locations.parc.ParcIndisponible;
+import hai913i.tp3.locations.parc.StationDistante;
+import hai913i.tp3.locations.parc.StationInconnue;
 
 /**
  * Les règles de la location.
@@ -34,6 +39,7 @@ import hai913i.tp3.locations.domaine.Tarif;
  */
 @Service
 public class ServiceLocations {
+
     private static final Logger log = LoggerFactory.getLogger(ServiceLocations.class);
     private static final Tracer tracer = GlobalOpenTelemetry.getTracer("hai913i.tp3.locations");
 
@@ -77,7 +83,7 @@ public class ServiceLocations {
         Span span = tracer.spanBuilder("location.ouverture").startSpan();
         try (Scope portee = span.makeCurrent()) {
             span.setAttribute("location.station_depart", codeStation);
-            // The catch blocks stay inside the scope, so the span is still current.
+            // Les catch restent dans la portée : le span est encore courant quand on le marque.
             try {
                 String domaine = abonnes.verifier(courriel, motDePasse);
                 MouvementDistant mouvement = parc.retirer(codeStation);
@@ -110,7 +116,7 @@ public class ServiceLocations {
             }
             catch (ParcIndisponible e) {
                 marquerEchec(span, "parc_indisponible", "parc", e);
-                // The request cannot be served at all: ERROR, with the exception last.
+                // La demande ne peut pas être servie du tout : ERROR, avec l'exception.
                 log.atError()
                         .setMessage("location.echec")
                         .addKeyValue("location.station_depart", codeStation)
@@ -122,12 +128,12 @@ public class ServiceLocations {
             }
         }
         finally {
-            // A span that is never ended is never exported.
+            // Un span jamais terminé n'est jamais exporté.
             span.end();
         }
     }
 
-    // Same reason and origin as in the log line, so the span and the log agree.
+    // Même motif et même origine que dans le journal : le span et le journal concordent.
     private static void marquerEchec(Span span, String motif, String origine, RuntimeException e) {
         span.setStatus(StatusCode.ERROR, motif);
         span.setAttribute("location.motif", motif);
@@ -161,7 +167,7 @@ public class ServiceLocations {
         Instant fin = horloge.instant();
         int duree = Tarif.dureeMinutes(location.debut(), fin);
         BigDecimal montant = Tarif.montant(duree);
-        Location locationCloturee= depot.cloturer(reference, codeStation, fin, duree, montant);
+        Location locationCloturee = depot.cloturer(reference, codeStation, fin, duree, montant);
         log.atInfo()
                 .setMessage("location.cloturee")
                 .addKeyValue("location.reference", reference)

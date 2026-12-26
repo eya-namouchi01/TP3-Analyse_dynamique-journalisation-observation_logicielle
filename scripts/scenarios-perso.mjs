@@ -1,14 +1,14 @@
 /**
- * Scenarios, played after the seven provided ones.
+ * Trois scénarios, joués après les sept scénarios fournis.
  *
  *     npm run scenarios:perso
  *
- * <p>Run them with both services started with the agent, to see the traces.
- * Every bike taken out is brought back to the same station,
- * so they can be played again without restarting the services.</p>
+ * <p>À lancer avec les deux services démarrés avec l'agent, pour voir les traces.
+ * Chaque vélo sorti est rendu à la même station : on peut les rejouer
+ * sans redémarrer les services.</p>
  *
- * <p>Each scenario has an observation goal: what it must show,
- * and in which signal.</p>
+ * <p>Chaque scénario a un but d'observation : ce qu'il doit montrer,
+ * et dans quel signal.</p>
  */
 import { ABONNE, SECRET, URL_LOCATIONS, appeler, exigerLesServices } from '../resources/lib.mjs';
 
@@ -45,7 +45,7 @@ const SCENARIOS = [
       const ouverte = await ouvrir('ST-COMEDIE');
       const reference = ouverte.corps?.reference;
       await restituer(reference, 'ST-COMEDIE');
-      // Only this second call is observed.
+      // Seul ce second appel est observé.
       return restituer(reference, 'ST-COMEDIE');
     },
   },

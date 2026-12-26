@@ -68,6 +68,7 @@ public class ServiceParc {
         depot.retirer(velo.identifiant());
         return new Velo(velo.identifiant(), null, EtatVelo.EN_COURSE);
     }
+
     private static void retraitRefuse(String code, String motif) {
         log.atWarn()
                 .setMessage("parc.retrait_refuse")
@@ -75,7 +76,6 @@ public class ServiceParc {
                 .addKeyValue("parc.motif", motif)
                 .log();
     }
-
 
     /**
      * Dépose un vélo à une station.
@@ -119,7 +119,7 @@ public class ServiceParc {
         return consolider(station.code(), velos);
     }
 
-    // Neither HTTP nor SQL: the agent cannot see this step, so it is annotated.
+    // Ni HTTP ni SQL : l'agent ne voit pas cette étape de calcul, d'où l'annotation.
     @WithSpan("parc.consolidation_indice")
     int consolider(@SpanAttribute("parc.station") String code, List<Velo> velos) {
         attendre(consolidationMs);

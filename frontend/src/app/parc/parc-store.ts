@@ -16,9 +16,8 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { Echec, echecDepuis } from './parc-errors';
 import { ParcApi } from './parc-api';
 import { Location, Rapport, Station } from './parc-models';
-import {Journal} from "../core/observabilite/journal";
-import {Traces} from "../core/observabilite/traces";
-
+import { Journal } from '../core/observabilite/journal';
+import { Traces } from '../core/observabilite/traces';
 
 export type Resultat =
   | { readonly etat: 'vide' }
@@ -51,7 +50,7 @@ export class ParcStore {
 
   /** Charge les stations, puis les locations (l'état initial de la page). */
   rafraichir(): Promise<void> {
-    return this.geste('geste.rafraichir',async () => {
+    return this.geste('geste.rafraichir', async () => {
       const stations = await this.appeler(this.api.stations());
       const locations = await this.appeler(this.api.locations());
       this._stations.set(stations);
@@ -62,16 +61,20 @@ export class ParcStore {
   }
 
   louer(codeStation: string): Promise<void> {
-    return this.geste('geste.louer',async (traceId) => {
+    return this.geste('geste.louer', async (traceId) => {
       const location = await this.appeler(this.api.ouvrir(codeStation));
-      this.journal.info('location.ouverte', {'location.reference': location.reference, 'location.station_depart': codeStation, trace_id: traceId});
+      this.journal.info('location.ouverte', {
+        'location.reference': location.reference,
+        'location.station_depart': codeStation,
+        trace_id: traceId,
+      });
       await this.recharger();
       return `location ${location.reference} ouverte : vélo ${location.identifiantVelo}`;
     });
   }
 
   rendre(reference: string, codeStation: string): Promise<void> {
-    return this.geste('geste.rendre',async () => {
+    return this.geste('geste.rendre', async () => {
       const location = await this.appeler(this.api.restituer(reference, codeStation));
       await this.recharger();
       return (
@@ -96,28 +99,28 @@ export class ParcStore {
    * Un geste de l'utilisateur générant un état d'attente d'un travail, un résultat,
    * et éventuellement un échec traduit.
    */
-  private async geste(nom: string,travail: (traceId: string) => Promise<string>): Promise<void> {
+  private async geste(nom: string, travail: (traceId: string) => Promise<string>): Promise<void> {
     this._enCours.set(true);
     this._resultat.set({ etat: 'vide' });
-    // Kept here so that a failure can be logged with the trace of its gesture.
+    // Gardé ici pour journaliser un échec avec la trace de son geste.
     let traceId = '';
     try {
       const message = await this.traces.avecSpan(nom, (id) => {
         traceId = id;
         return travail(id);
       });
-      this._resultat.set({ etat: 'succes', message});
+      this._resultat.set({ etat: 'succes', message });
     } catch (cause) {
       const echec = echecDepuis(cause);
-      this.journaliserEchec(nom,echec, traceId);
-      this._resultat.set({ etat: 'echec', echec: echec});
+      this.journaliserEchec(nom, echec, traceId);
+      this._resultat.set({ etat: 'echec', echec });
     } finally {
       this._enCours.set(false);
     }
   }
 
-  // A refusal is an answer from the service (WARN).
-  // No answer at all, or a bug on our side, is an ERROR.
+  // Un refus est une réponse du service (WARN).
+  // Pas de réponse du tout, ou une erreur de notre côté : ERROR.
   private journaliserEchec(nom: string, echec: Echec, traceId: string): void {
     const champs = {
       geste: nom,

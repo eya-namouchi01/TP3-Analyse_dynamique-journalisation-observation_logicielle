@@ -1,22 +1,21 @@
 /**
- * Starts OpenTelemetry in the browser.
+ * Démarre OpenTelemetry dans le navigateur.
  *
- * <p>Browser instrumentation is experimental, so this is the only file
- * that imports the OpenTelemetry SDK, the exporter and the fetch
- * instrumentation.</p>
+ * <p>L'instrumentation du navigateur est expérimentale : ce fichier est le seul
+ * à importer le SDK, l'exportateur et l'instrumentation de fetch.</p>
  *
- * <p>Spans are sent to the Collector over OTLP/HTTP.</p>
+ * <p>Les spans partent vers le Collector en OTLP/HTTP.</p>
  */
 import { inject, Injectable } from '@angular/core';
+import { FetchInstrumentation } from '@opentelemetry/browser-instrumentation/experimental/fetch';
+import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { resourceFromAttributes } from '@opentelemetry/resources';
-import {BatchSpanProcessor} from '@opentelemetry/sdk-trace-base';
+import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { WebTracerProvider } from '@opentelemetry/sdk-trace-web';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 
 import { CONFIGURATION } from '../configuration';
-import {OTLPTraceExporter} from "@opentelemetry/exporter-trace-otlp-http";
-import {FetchInstrumentation} from "@opentelemetry/browser-instrumentation/experimental/fetch";
-import {registerInstrumentations} from "@opentelemetry/instrumentation";
 
 @Injectable({ providedIn: 'root' })
 export class Telemetrie {
@@ -28,7 +27,9 @@ export class Telemetrie {
         [ATTR_SERVICE_NAME]: this.configuration.nomService,
         [ATTR_SERVICE_VERSION]: this.configuration.versionService,
       }),
-      spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url: this.configuration.urlCollecteurOtlp }))],
+      spanProcessors: [
+        new BatchSpanProcessor(new OTLPTraceExporter({ url: this.configuration.urlCollecteurOtlp })),
+      ],
     });
     fournisseur.register();
 
@@ -36,13 +37,13 @@ export class Telemetrie {
       tracerProvider: fournisseur,
       instrumentations: [
         new FetchInstrumentation({
-          // The exporter itself uses fetch: without this, every export would create a span.
+          // L'exportateur utilise lui-même fetch : sans cela, chaque export créerait un span.
           ignoreUrls: [this.configuration.urlCollecteurOtlp],
-          // traceparent is only added to another origin when it is listed here.
-          // A string must match the whole URL, so a prefix needs a RegExp.
-          propagateTraceHeaderCorsUrls: [new RegExp('^' + this.configuration.urlLocations)],}),
+          // traceparent n'est ajouté vers une autre origine que si elle est listée ici.
+          // Une chaîne doit égaler l'URL entière : pour un préfixe, il faut une RegExp.
+          propagateTraceHeaderCorsUrls: [new RegExp('^' + this.configuration.urlLocations)],
+        }),
       ],
     });
-
   }
 }
